@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beléptető Rendszer</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root { --primary: #2563eb; --success: #22c55e; --danger: #ef4444; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+        .card { background: white; padding: 2rem; border-radius: 1.5rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); width: 90%; max-width: 450px; text-align: center; }
+        .mode-switch { display: flex; gap: 1rem; margin-bottom: 2rem; }
+        button { flex: 1; padding: 1.2rem; border: none; border-radius: 1rem; font-weight: bold; cursor: pointer; font-size: 1.2rem; transition: all 0.2s; }
+        .btn-be { background: #dcfce7; color: #166534; }
+        .btn-ki { background: #fee2e2; color: #991b1b; }
+        .active-be { background: var(--success); color: white; box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4); }
+        .active-ki { background: var(--danger); color: white; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4); }
+        #reader { border-radius: 1rem; overflow: hidden; border: 2px solid #cbd5e1 !important; }
+        #result { margin-top: 1.5rem; padding: 1rem; border-radius: 0.8rem; font-weight: bold; min-height: 1.5rem; }
+        .msg-success { background: #dcfce7; color: #166534; border: 1px solid #166534; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1 style="color:#1e293b;">Beléptetés</h1>
+    <div class="mode-switch">
+        <button id="beBtn" class="btn-be active-be" onclick="setMode('BE')">BE</button>
+        <button id="kiBtn" class="btn-ki" onclick="setMode('KI')">KI</button>
+    </div>
+    <div id="reader"></div>
+    <div id="result">Készen áll a beolvasásra</div>
+</div>
+
+<script>
+    // --- IDE MÁSOLD BE A GOOGLE SCRIPT URL-T ---
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyT33DYVgBCin5LRI1r0q1p_yEdq2_rjPwT1B0L_Go_2OrIh0-zwLOyAF30X2R-FxCCYw/exec"; 
+    const TOKEN = "Belepes2026"; 
+
+    let currentMode = 'BE';
+
+    function setMode(mode) {
+        currentMode = mode;
+        document.getElementById('beBtn').className = mode === 'BE' ? 'btn-be active-be' : 'btn-be';
+        document.getElementById('kiBtn').className = mode === 'KI' ? 'btn-ki active-ki' : 'btn-ki';
+    }
+
+    async function onScanSuccess(decodedText) {
+        const resDiv = document.getElementById('result');
+        resDiv.innerText = "Küldés: " + decodedText;
+
+        try {
+            await fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                body: JSON.stringify({ barcode: decodedText, type: currentMode, token: TOKEN })
+            });
+
+            resDiv.innerText = "SIKERES: " + decodedText + " (" + currentMode + ")";
+            resDiv.className = "msg-success";
+            setTimeout(() => { resDiv.innerText = "Jöhet a következő..."; resDiv.className = ""; }, 3000);
+        } catch (error) {
+            resDiv.innerText = "HIBA a mentésnél!";
+        }
+    }
+
+    let html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+    html5QrcodeScanner.render(onScanSuccess);
+</script>
+</body>
+</html>
+
