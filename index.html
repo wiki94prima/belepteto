@@ -7,37 +7,44 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         :root { --primary: #2563eb; --success: #22c55e; --danger: #ef4444; --bg: #f8fafc; }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
         .card { background: white; padding: 2rem; border-radius: 1.5rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); width: 90%; max-width: 450px; text-align: center; }
+        h1 { color: #1e293b; margin-bottom: 1.5rem; font-size: 1.8rem; }
         .mode-switch { display: flex; gap: 1rem; margin-bottom: 2rem; }
-        button { flex: 1; padding: 1.2rem; border: none; border-radius: 1rem; font-weight: bold; cursor: pointer; font-size: 1.2rem; transition: all 0.2s; }
+        button { flex: 1; padding: 1.2rem; border: none; border-radius: 1rem; font-weight: bold; cursor: pointer; font-size: 1.2rem; transition: all 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
         .btn-be { background: #dcfce7; color: #166534; }
         .btn-ki { background: #fee2e2; color: #991b1b; }
-        .active-be { background: var(--success); color: white; box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4); }
-        .active-ki { background: var(--danger); color: white; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4); }
-        #reader { border-radius: 1rem; overflow: hidden; border: 2px solid #cbd5e1 !important; }
-        #result { margin-top: 1.5rem; padding: 1rem; border-radius: 0.8rem; font-weight: bold; min-height: 1.5rem; }
-        .msg-success { background: #dcfce7; color: #166534; border: 1px solid #166534; }
+        .active-be { background: var(--success) !important; color: white; transform: scale(1.05); box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4); }
+        .active-ki { background: var(--danger) !important; color: white; transform: scale(1.05); box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4); }
+        #reader { border-radius: 1rem; overflow: hidden; border: 2px solid #cbd5e1 !important; background: #000; }
+        #result { margin-top: 1.5rem; padding: 1.2rem; border-radius: 0.8rem; font-weight: bold; min-height: 1.5rem; font-size: 1.1rem; transition: 0.3s; border: 1px solid transparent; }
+        .msg-waiting { background: #f1f5f9; color: #64748b; }
+        .msg-processing { background: #fef9c3; color: #854d0e; }
+        .msg-success { background: #dcfce7; color: #166534; border-color: #166534; transform: scale(1.02); }
+        .msg-error { background: #fee2e2; color: #991b1b; border-color: #991b1b; }
     </style>
 </head>
 <body>
 
 <div class="card">
-    <h1 style="color:#1e293b;">Beléptetés</h1>
+    <h1>Beléptetés</h1>
+    
     <div class="mode-switch">
         <button id="beBtn" class="btn-be active-be" onclick="setMode('BE')">BE</button>
         <button id="kiBtn" class="btn-ki" onclick="setMode('KI')">KI</button>
     </div>
+
     <div id="reader"></div>
-    <div id="result">Készen áll a beolvasásra</div>
+    <div id="result" class="msg-waiting">Készen áll a beolvasásra</div>
 </div>
 
 <script>
-    // --- IDE MÁSOLD BE A GOOGLE SCRIPT URL-T ---
+    // Az általad küldött Web App URL
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyT33DYVgBCin5LRI1r0q1p_yEdq2_rjPwT1B0L_Go_2OrIh0-zwLOyAF30X2R-FxCCYw/exec"; 
     const TOKEN = "Belepes2026"; 
 
     let currentMode = 'BE';
+    let isProcessing = false;
 
     function setMode(mode) {
         currentMode = mode;
@@ -46,27 +53,54 @@
     }
 
     async function onScanSuccess(decodedText) {
+        if (isProcessing) return; // Ha épp küldünk, ne csináljon semmit
+        
+        isProcessing = true;
         const resDiv = document.getElementById('result');
-        resDiv.innerText = "Küldés: " + decodedText;
+        
+        resDiv.innerText = "Küldés: " + decodedText + "...";
+        resDiv.className = "msg-processing";
 
         try {
+            // Adatküldés a Google-nek
             await fetch(SCRIPT_URL, {
                 method: 'POST',
-                mode: 'no-cors',
-                body: JSON.stringify({ barcode: decodedText, type: currentMode, token: TOKEN })
+                mode: 'no-cors', // Google Apps Scriptnél ez szükséges
+                cache: 'no-cache',
+                body: JSON.stringify({
+                    barcode: decodedText,
+                    type: currentMode,
+                    token: TOKEN
+                })
             });
 
+            // Visszajelzés a sikeres mentésről
             resDiv.innerText = "SIKERES: " + decodedText + " (" + currentMode + ")";
             resDiv.className = "msg-success";
-            setTimeout(() => { resDiv.innerText = "Jöhet a következő..."; resDiv.className = ""; }, 3000);
+            
+            // 3 másodperc várakozás a következő olvasás előtt
+            setTimeout(() => {
+                resDiv.innerText = "Készen áll a beolvasásra";
+                resDiv.className = "msg-waiting";
+                isProcessing = false;
+            }, 3000);
+
         } catch (error) {
-            resDiv.innerText = "HIBA a mentésnél!";
+            console.error(error);
+            resDiv.innerText = "HIBA: Nem sikerült küldeni!";
+            resDiv.className = "msg-error";
+            setTimeout(() => { isProcessing = false; }, 3000);
         }
     }
 
-    let html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+    // Kamera inicializálása
+    let html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
+        fps: 10, 
+        qrbox: { width: 250, height: 250 },
+        aspectRatio: 1.0
+    });
     html5QrcodeScanner.render(onScanSuccess);
 </script>
+
 </body>
 </html>
-
